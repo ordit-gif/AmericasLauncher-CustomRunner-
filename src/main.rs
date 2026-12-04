@@ -62,8 +62,12 @@ fn print_help() {
 
 fn resolve_executable(path: &Path) -> Result<PathBuf, String> {
     if !path.is_file() {
-        return Err(format!("File does not exist or is not a file: {}", path.display()));
+        return Err(format!(
+            "File does not exist or is not a file: {}",
+            path.display()
+        ));
     }
+
     fs::canonicalize(path)
         .map_err(|error| format!("Could not resolve '{}': {error}", path.display()))
 }
@@ -73,7 +77,10 @@ fn check_executable(path: &Path) -> ExitCode {
         Ok(resolved) => {
             println!("Executable: {}", resolved.display());
             println!("File check: OK");
-            println!("Working directory: {}", resolved.parent().unwrap_or(Path::new(".")).display());
+            println!(
+                "Working directory: {}",
+                resolved.parent().unwrap_or(Path::new(".")).display()
+            );
             ExitCode::SUCCESS
         }
         Err(error) => {
@@ -95,14 +102,14 @@ fn run_executable(executable: OsString, arguments: Vec<OsString>) -> ExitCode {
     };
 
     let working_dir = resolved.parent().unwrap_or(Path::new("."));
-    let display_args = arguments.iter()
-        .map(|arg| format!("{:?}", arg.to_string_lossy()))
-        .collect::<Vec<_>>()
-        .join(" ");
 
+    // Do not log command-line arguments: applications may receive private tokens
+    // or other sensitive values through their arguments.
     write_log(&format!(
-        "START requested='{}' resolved='{}' cwd='{}' args={}",
-        requested_path.display(), resolved.display(), working_dir.display(), display_args
+        "START requested='{}' resolved='{}' cwd='{}'",
+        requested_path.display(),
+        resolved.display(),
+        working_dir.display()
     ));
 
     println!("Starting: {}", resolved.display());
@@ -117,7 +124,10 @@ fn run_executable(executable: OsString, arguments: Vec<OsString>) -> ExitCode {
         Ok(status) => status,
         Err(error) => {
             eprintln!("Process creation failed: {error}");
-            write_log(&format!("SPAWN_ERROR executable='{}' error='{error}'", resolved.display()));
+            write_log(&format!(
+                "SPAWN_ERROR executable='{}' error='{error}'",
+                resolved.display()
+            ));
             return ExitCode::from(1);
         }
     };
@@ -125,7 +135,11 @@ fn run_executable(executable: OsString, arguments: Vec<OsString>) -> ExitCode {
     match status.code() {
         Some(code) => {
             println!("Process exited with code {code}.");
-            write_log(&format!("EXIT executable='{}' code={code}", resolved.display()));
+            write_log(&format!(
+                "EXIT executable='{}' code={code}",
+                resolved.display()
+            ));
+
             if (0..=255).contains(&code) {
                 ExitCode::from(code as u8)
             } else {
@@ -134,7 +148,10 @@ fn run_executable(executable: OsString, arguments: Vec<OsString>) -> ExitCode {
         }
         None => {
             eprintln!("Process ended without a standard exit code.");
-            write_log(&format!("TERMINATED executable='{}' without_standard_exit_code", resolved.display()));
+            write_log(&format!(
+                "TERMINATED executable='{}' without_standard_exit_code",
+                resolved.display()
+            ));
             ExitCode::from(1)
         }
     }
@@ -144,11 +161,15 @@ fn log_path() -> PathBuf {
     let base = env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(env::temp_dir);
-    base.join(APP_NAME).join("logs").join("custom-runner.log")
+
+    base.join(APP_NAME)
+        .join("logs")
+        .join("custom-runner.log")
 }
 
 fn write_log(message: &str) {
     let path = log_path();
+
     if let Some(parent) = path.parent() {
         if let Err(error) = fs::create_dir_all(parent) {
             eprintln!("Warning: could not create log directory: {error}");
@@ -167,7 +188,10 @@ fn write_log(message: &str) {
                 eprintln!("Warning: could not write log: {error}");
             }
         }
-        Err(error) => eprintln!("Warning: could not open log '{}': {error}", path.display()),
+        Err(error) => eprintln!(
+            "Warning: could not open log '{}': {error}",
+            path.display()
+        ),
     }
 }
 
