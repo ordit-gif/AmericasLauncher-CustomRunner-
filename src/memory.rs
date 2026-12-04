@@ -170,11 +170,7 @@ impl MemorySpace {
         }
     }
 
-    fn resolve(
-        &self,
-        address: u64,
-        length: usize,
-    ) -> Result<(u64, usize, usize), MemoryError> {
+    fn resolve(&self, address: u64, length: usize) -> Result<(u64, usize, usize), MemoryError> {
         if length == 0 {
             return Err(MemoryError::EmptyRegion);
         }
@@ -196,8 +192,7 @@ impl MemorySpace {
         if end > region.end {
             return Err(MemoryError::RangeCrossesRegion);
         }
-        let offset =
-            usize::try_from(address - base).map_err(|_| MemoryError::AddressOverflow)?;
+        let offset = usize::try_from(address - base).map_err(|_| MemoryError::AddressOverflow)?;
         let end_offset = offset
             .checked_add(length)
             .ok_or(MemoryError::AddressOverflow)?;
@@ -228,10 +223,7 @@ mod tests {
         assert!(m.validate_execute(0x100).is_ok());
         m.map_region(0x200, vec![0; 4], MemoryPermissions::READ_ONLY)
             .unwrap();
-        assert_eq!(
-            m.validate_execute(0x200),
-            Err(MemoryError::ExecuteDenied)
-        );
+        assert_eq!(m.validate_execute(0x200), Err(MemoryError::ExecuteDenied));
     }
 
     #[test]
