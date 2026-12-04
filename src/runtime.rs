@@ -1,7 +1,7 @@
-//! Runtime capability reporting.
+//! Runtime capability reporting and host/PE architecture diagnostics.
 //!
-//! This module deliberately distinguishes a Windows process launcher from an
-//! Xbox runtime. No Xbox execution backend is implemented in this repository.
+//! Architecture assessment is advisory: it does not prove that Windows can
+//! load a particular binary or that its required APIs are available.
 
 use std::fmt;
 
@@ -31,6 +31,81 @@ pub trait RuntimeBackend {
     fn name(&self) -> &'static str;
     fn capabilities(&self) -> Vec<Capability>;
     fn can_launch_native_windows_executables(&self) -> bool;
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostArchitecture {
+    X86,
+    X86_64,
+    Arm64,
+    Other,
+}
+
+impl HostArchitecture {
+    pub const fn current() -> Self {
+        #[cfg(target_arch = "x86")]
+        { Self::X86 }
+        #[cfg(target_arch = "x86_64")]
+        { Self::X86_64 }
+        #[cfg(target_arch = "aarch64")]
+        { Self::Arm64 }
+        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64", target_arch = "aarch64")))]
+        { Self::Other }
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::X86 => "x86",
+            Self::X86_64 => "x86_64",
+            Self::Arm64 => "ARM64",
+            Self::Other => "other/unknown",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ArchitectureAssessment {
+    Native,
+    WindowsCompatibilityLayerPossible,
+    Unsupported,
+    Unknown,
+}
+
+impl ArchitectureAssessment {
+    pub const fn description(self) -> &'static str {
+        match self {
+            Self::Native => "matches the runner architecture",
+            Self::WindowsCompatibilityLayerPossible => {
+                "may run through Windows compatibility support; OS configuration is not verified"
+            }
+            Self::Unsupported => "not supported by this runner architecture",
+            Self::Unknown => "machine type is not recognized by this tool",
+        }
+    }
+}
+
+/// Advisory machine compatibility; this does not test Windows loader behavior.
+pub const fn assess_machine(machine: u16, host: HostArchitecture) -> ArchitectureAssessment {
+    match machine {
+        0x014c => match host {
+            HostArchitecture::X86 => ArchitectureAssessment::Native,
+            HostArchitecture::X86_64 | HostArchitecture::Arm64 => {
+                ArchitectureAssessment::WindowsCompatibilityLayerPossible
+            }
+            HostArchitecture::Other => ArchitectureAssessment::Unsupported,
+        },
+        0x8664 => match host {
+            HostArchitecture::X86_64 => ArchitectureAssessment::Native,
+            HostArchitecture::Arm64 => ArchitectureAssessment::WindowsCompatibilityLayerPossible,
+            HostArchitecture::X86 | HostArchitecture::Other => ArchitectureAssessment::Unsupported,
+        },
+        0xAA64 | 0xA641 => match host {
+            HostArchitecture::Arm64 => ArchitectureAssessment::Native,
+            _ => ArchitectureAssessment::Unsupported,
+        },
+        0x01c0 | 0x01c4 => ArchitectureAssessment::Unsupported,
+        _ => ArchitectureAssessment::Unknown,
+    }
 }
 
 /// Describes the functionality this project actually provides today.
@@ -84,6 +159,7 @@ pub fn print_capabilities() {
     let backend = WindowsProcessBackend;
     println!("Runtime backend: {}", backend.name());
     println!("Host OS: {}", std::env::consts::OS);
+    println!("Host architecture: {}", HostArchitecture::current().name());
     println!(
         "Native Windows executable launch: {}",
         backend.can_launch_native_windows_executables()
@@ -105,8 +181,8 @@ mod tests {
     #[test]
     fn xbox_execution_is_never_reported_as_implemented() {
         let backend = WindowsProcessBackend;
-        let xbox_items = backend.capabilities();
-        for item in xbox_items
+        for item in backend
+            .capabilities()
             .iter()
             .filter(|item| item.subsystem.starts_with("xbox_"))
         {
@@ -117,5 +193,37 @@ mod tests {
     #[test]
     fn backend_has_a_stable_name() {
         assert_eq!(WindowsProcessBackend.name(), "windows-process");
+    }
+
+    #[test]
+    fn x64_host_assesses_x64_and_x86_machines() {
+        assert_eq!(
+            assess_machine(0x8664, HostArchitecture::X86_64),
+            ArchitectureAssessment::Native
+        );
+        assert_eq!(
+            assess_machine(0x014c, HostArchitecture::X86_64),
+            ArchitectureAssessment::WindowsCompatibilityLayerPossible
+        );
+    }
+
+    #[test]
+    fn arm64_host_does_not_claim_xbox_support() {
+        assert_eq!(
+            assess_machine(0xAA64, HostArchitecture::Arm64),
+            ArchitectureAssessment::Native
+        );
+        assert_eq!(
+            assess_machine(0x8664, HostArchitecture::Arm64),
+            ArchitectureAssessment::WindowsCompatibilityLayerPossible
+        );
+    }
+
+    #[test]
+    fn unknown_machine_is_not_misclassified() {
+        assert_eq!(
+            assess_machine(0xFFFF, HostArchitecture::X86_64),
+            ArchitectureAssessment::Unknown
+        );
     }
 }
