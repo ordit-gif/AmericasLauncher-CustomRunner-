@@ -95,6 +95,8 @@ fn inspect_executable(path: &Path) -> ExitCode {
             println!("Machine: {} (0x{:04X})", info.machine_name, info.machine);
             println!("COFF timestamp: {}", info.timestamp);
             println!("COFF characteristics: 0x{:04X}", info.characteristics);
+            println!("Entry point RVA: 0x{:08X}", info.entry_point_rva);
+            println!("Image base: 0x{:016X}", info.image_base);
             println!("Optional header: 0x{:04X}", info.optional_header_magic);
             println!(
                 "Subsystem: {} ({})",
