@@ -2,9 +2,11 @@
 
 A Rust-based Windows process launcher for applications you are authorized to run. It validates an executable path, starts the child process in its own directory, inherits console output, reports the exit code, and writes a diagnostic log.
 
-## Scope
+## Scope and limitations
 
-This is a **normal Windows executable launcher**, not an Xbox emulator or compatibility layer. It does not implement Xbox/GDK APIs, emulate console hardware, decrypt game files, defeat DRM, or bypass game/platform protections. It can only start programs that Windows can already execute.
+This project is a **normal Windows executable launcher**, not an Xbox emulator or compatibility layer. It does not implement Xbox/GDK APIs, emulate console hardware, decrypt game files, defeat DRM, or bypass game/platform protections. It can only start programs that Windows can already execute.
+
+A successful process start does not guarantee that the target application is compatible with Windows or that its required runtimes, drivers, services, permissions, or platform APIs are available.
 
 ## Requirements
 
@@ -13,10 +15,10 @@ This is a **normal Windows executable launcher**, not an Xbox emulator or compat
 
 ## Build
 
-    cargo test
+    cargo test --all-targets
     cargo build --release
 
-Output: \`target/release/victory.exe\`
+Output: target/release/victory.exe
 
 ## Usage
 
@@ -41,8 +43,8 @@ Show help or version:
 
 - Validates that the target is an existing file and resolves it to an absolute path.
 - Uses the executable's parent directory as the child's working directory.
-- Passes arguments as separate OS arguments (no shell-string concatenation).
-- Inherits stdout/stderr so console output can be shown by the parent launcher.
+- Passes arguments as separate OS arguments; it does not concatenate them into a shell command.
+- Inherits stdout/stderr from the parent launcher.
 - Waits for the child process and reports its exit code.
 - Logs validation, process-start, and exit events.
 
@@ -56,9 +58,13 @@ If LOCALAPPDATA is unavailable, the system temporary directory is used.
 
 ## Exit codes
 
-- 0: successful command / child exit code 0
+- 0: command succeeded / child returned exit code 0
 - 1: process creation error, abnormal termination, or child exit code 1
 - 2: invalid command or target executable missing
 - Other child exit codes in the Windows byte range are propagated
 
-A successful process start does not guarantee that the target application is compatible with Windows or that required runtimes, drivers, services, or permissions are available. The log helps identify whether validation or process creation failed; application-specific failures must be diagnosed from that application's own logs.
+## CI
+
+GitHub Actions checks formatting, runs tests, runs Clippy with warnings treated as errors, builds the release executable on Windows, and verifies that target/release/victory.exe exists.
+
+Review third-party programs and their dependencies before running them.
