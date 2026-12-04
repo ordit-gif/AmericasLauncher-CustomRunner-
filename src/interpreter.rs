@@ -31,15 +31,22 @@ pub struct ExecutionResult {
 
 /// Execute a bounded byte slice using a deliberately small x86-64 subset.
 /// The stack is an isolated Rust vector; no host memory or native code is touched.
-pub fn execute(code: &[u8], max_steps: usize, max_stack_words: usize) -> Result<ExecutionResult, ExecutionError> {
+pub fn execute(
+    code: &[u8],
+    max_steps: usize,
+    max_stack_words: usize,
+) -> Result<ExecutionResult, ExecutionError> {
     let mut registers = [0u64; 16];
     let mut stack: Vec<u64> = Vec::new();
     let mut ip = 0usize;
 
     for steps in 0..max_steps {
-        let bytes = code.get(ip..).ok_or(ExecutionError::InstructionPointerOutOfBounds)?;
+        let bytes = code
+            .get(ip..)
+            .ok_or(ExecutionError::InstructionPointerOutOfBounds)?;
         let instruction = decode_one(bytes).map_err(ExecutionError::Decode)?;
-        let next_ip = ip.checked_add(usize::from(instruction.length))
+        let next_ip = ip
+            .checked_add(usize::from(instruction.length))
             .ok_or(ExecutionError::InvalidBranchTarget)?;
 
         match instruction.kind {
@@ -56,7 +63,9 @@ pub fn execute(code: &[u8], max_steps: usize, max_stack_words: usize) -> Result<
                 ip = next_ip;
             }
             InstructionKind::PopRegister { register } => {
-                registers[usize::from(register)] = stack.pop().ok_or(ExecutionError::StackUnderflow)?;
+                registers[usize::from(register)] = stack
+                    .pop()
+                    .ok_or(ExecutionError::StackUnderflow)?;
                 ip = next_ip;
             }
             InstructionKind::CallRelative { displacement } => {
@@ -64,7 +73,9 @@ pub fn execute(code: &[u8], max_steps: usize, max_stack_words: usize) -> Result<
                 if stack.len() >= max_stack_words {
                     return Err(ExecutionError::StackOverflow);
                 }
-                stack.push(u64::try_from(next_ip).map_err(|_| ExecutionError::InvalidBranchTarget)?);
+                stack.push(
+                    u64::try_from(next_ip).map_err(|_| ExecutionError::InvalidBranchTarget)?,
+                );
                 ip = target;
             }
             InstructionKind::JumpRelative { displacement, .. } => {
@@ -72,7 +83,8 @@ pub fn execute(code: &[u8], max_steps: usize, max_stack_words: usize) -> Result<
             }
             InstructionKind::Return => {
                 if let Some(return_ip) = stack.pop() {
-                    ip = usize::try_from(return_ip).map_err(|_| ExecutionError::InvalidBranchTarget)?;
+                    ip = usize::try_from(return_ip)
+                        .map_err(|_| ExecutionError::InvalidBranchTarget)?;
                     if ip > code.len() {
                         return Err(ExecutionError::InvalidBranchTarget);
                     }
@@ -91,8 +103,13 @@ pub fn execute(code: &[u8], max_steps: usize, max_stack_words: usize) -> Result<
     Err(ExecutionError::StepLimitExceeded)
 }
 
-fn branch_target(next_ip: usize, displacement: i32, code_len: usize) -> Result<usize, ExecutionError> {
-    let target = next_ip.checked_add_signed(displacement as isize)
+fn branch_target(
+    next_ip: usize,
+    displacement: i32,
+    code_len: usize,
+) -> Result<usize, ExecutionError> {
+    let target = next_ip
+        .checked_add_signed(displacement as isize)
         .ok_or(ExecutionError::InvalidBranchTarget)?;
     if target >= code_len {
         return Err(ExecutionError::InvalidBranchTarget);
@@ -121,16 +138,27 @@ mod tests {
     #[test]
     fn relative_call_and_return() {
         // call +1; ret; mov rax, 9; ret
-        let code = [0xe8, 1, 0, 0, 0, 0xc3, 0x48, 0xb8, 9, 0, 0, 0, 0, 0, 0, 0, 0xc3];
+        let code = [
+            0xe8, 1, 0, 0, 0, 0xc3, 0x48, 0xb8, 9, 0, 0, 0, 0, 0, 0, 0, 0xc3,
+        ];
         let result = execute(&code, 8, 4).unwrap();
         assert_eq!(result.registers[0], 9);
     }
 
     #[test]
     fn rejects_unbounded_or_invalid_execution() {
-        assert_eq!(execute(&[0xeb, 0xfe], 3, 4), Err(ExecutionError::StepLimitExceeded));
-        assert_eq!(execute(&[0x58, 0xc3], 3, 4), Err(ExecutionError::StackUnderflow));
+        assert_eq!(
+            execute(&[0xeb, 0xfe], 3, 4),
+            Err(ExecutionError::StepLimitExceeded)
+        );
+        assert_eq!(
+            execute(&[0x58, 0xc3], 3, 4),
+            Err(ExecutionError::StackUnderflow)
+        );
         assert_eq!(execute(&[0xcc], 3, 4), Err(ExecutionError::Breakpoint));
-        assert_eq!(execute(&[0x90], 0, 4), Err(ExecutionError::StepLimitExceeded));
+        assert_eq!(
+            execute(&[0x90], 0, 4),
+            Err(ExecutionError::StepLimitExceeded)
+        );
     }
 }
