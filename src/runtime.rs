@@ -44,13 +44,21 @@ pub enum HostArchitecture {
 impl HostArchitecture {
     pub const fn current() -> Self {
         #[cfg(target_arch = "x86")]
-        { Self::X86 }
+        {
+            Self::X86
+        }
         #[cfg(target_arch = "x86_64")]
-        { Self::X86_64 }
+        {
+            Self::X86_64
+        }
         #[cfg(target_arch = "aarch64")]
-        { Self::Arm64 }
+        {
+            Self::Arm64
+        }
         #[cfg(not(any(target_arch = "x86", target_arch = "x86_64", target_arch = "aarch64")))]
-        { Self::Other }
+        {
+            Self::Other
+        }
     }
 
     pub const fn name(self) -> &'static str {
