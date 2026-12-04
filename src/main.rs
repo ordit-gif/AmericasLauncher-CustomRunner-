@@ -93,6 +93,10 @@ fn inspect_executable(path: &Path) -> ExitCode {
         Ok(info) => {
             println!("PE format: valid");
             println!("Machine: {} (0x{:04X})", info.machine_name, info.machine);
+            let host = runtime::HostArchitecture::current();
+            let assessment = runtime::assess_machine(info.machine, host);
+            println!("Host architecture: {}", host.name());
+            println!("Architecture assessment: {}", assessment.description());
             println!("COFF timestamp: {}", info.timestamp);
             println!("COFF characteristics: 0x{:04X}", info.characteristics);
             println!("Entry point RVA: 0x{:08X}", info.entry_point_rva);
