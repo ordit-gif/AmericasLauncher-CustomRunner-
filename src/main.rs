@@ -106,8 +106,13 @@ fn inspect_executable(path: &Path) -> ExitCode {
             println!("Sections: {}", info.section_count);
             for section in info.sections {
                 println!(
-                    "  {} virtual_size=0x{:X} raw_size=0x{:X}",
-                    section.name, section.virtual_size, section.raw_size
+                    "  {} RVA=0x{:X} virtual_size=0x{:X} raw_size=0x{:X} raw_offset=0x{:X} flags=0x{:08X}",
+                    section.name,
+                    section.virtual_address,
+                    section.virtual_size,
+                    section.raw_size,
+                    section.raw_offset,
+                    section.characteristics
                 );
             }
             println!("Inspection is read-only; this does not establish Xbox game compatibility.");
