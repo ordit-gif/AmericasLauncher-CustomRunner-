@@ -9,7 +9,7 @@ The `victory capabilities` command is the source of truth for the functionality 
 ## Implemented foundation
 
 - Windows process launch and exit-code reporting.
-- Read-only PE/COFF parser for DOS signature, PE signature, machine type, optional-header format, subsystem, and section metadata.
+- Read-only PE/COFF parser for DOS signature, PE signature, machine type, COFF timestamp and characteristics, optional-header format, subsystem, and section metadata.
 - Bounds-checked parsing with malformed/truncated input tests.
 - CI checks for formatting, tests, Clippy, and release builds.
 
