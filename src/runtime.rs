@@ -33,6 +33,9 @@ pub trait RuntimeBackend {
     fn can_launch_native_windows_executables(&self) -> bool;
 }
 
+// Variants for non-host architectures are intentionally retained so the
+// assessment API can evaluate PE files across all supported host targets.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HostArchitecture {
     X86,
