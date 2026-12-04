@@ -12,7 +12,8 @@ A Rust-based Windows process launcher with read-only PE/COFF metadata inspection
 - Inherits stdout/stderr, waits for process completion, and propagates the exit code.
 - Writes diagnostic events without recording command-line arguments.
 - Inspects PE/COFF headers without loading or executing the inspected file: machine type, COFF timestamp and characteristics, entry-point RVA, image base, optional-header format, subsystem, and per-section RVA, raw-file offset, sizes, and characteristics.
-- Reports host CPU architecture and an advisory PE machine-compatibility assessment; this does not guarantee loader support.
+- Reports host CPU architecture, pointer width, endianness, and runtime-detected x86/x64 SIMD and instruction features (or the AArch64 NEON baseline).
+- Reports an advisory PE machine-compatibility assessment; this does not guarantee loader support.
 - Rejects malformed PE headers, known machine/optional-header mismatches, and section raw-data ranges outside the file.
 - Reports implemented and unsupported runtime capabilities.
 - Includes unit tests and Windows CI checks for formatting, tests, Clippy, and release builds.
@@ -53,7 +54,7 @@ Launch an authorized Windows executable:
 .\target\release\victory.exe run "C:\Path\To\YourApp.exe" --example-argument
 ```
 
-Print the runtime capability report:
+Print the runtime and host CPU capability report:
 
 ```powershell
 .\target\release\victory.exe capabilities
@@ -68,7 +69,7 @@ Show help/version:
 
 ## Xbox compatibility
 
-Xbox One and Xbox Series X|S game execution is **not supported**. The PE inspector is a generic metadata parser; an x86-64 PE file or an Xbox subsystem marker alone does not prove that a file is a runnable Xbox game. The current backend does not implement Xbox GDK APIs, Xbox system services, console graphics translation, console executable loading, or console title lifecycle behavior.
+Xbox One and Xbox Series X|S game execution is **not supported**. The PE inspector is a generic metadata parser; an x86-64 PE file or an Xbox subsystem marker alone does not prove that a file is a runnable Xbox game. Host CPU feature detection reports the current PC's capabilities only; it does not emulate the Xbox CPU or translate console instructions. The current backend does not implement Xbox GDK APIs, Xbox system services, console graphics translation, console executable loading, or console title lifecycle behavior.
 
 See [docs/XBOX_COMPATIBILITY_STATUS.md](docs/XBOX_COMPATIBILITY_STATUS.md) for the architecture boundary, limitations, security scope, and validation requirements.
 
