@@ -14,7 +14,7 @@ A Rust-based Windows process launcher with read-only PE/COFF metadata inspection
 - Inspects PE/COFF headers without loading or executing the inspected file: machine type, COFF timestamp and characteristics, entry-point RVA, image base, optional-header format, subsystem, and per-section RVA, raw-file offset, sizes, and characteristics.
 - Reports host CPU architecture, pointer width, endianness, and runtime-detected x86/x64 SIMD and instruction features (or the AArch64 NEON baseline).
 - Provides a bounds-checked synthetic guest address space with non-overlapping regions, read/write/execute permissions, safe reads/writes, and explicit unmapping. It uses owned buffers only and does not access host or other-process memory.
-- Defines synthetic ABI descriptors for x86 cdecl/stdcall, Windows x64, and AAPCS64, including argument-register metadata, return registers, stack alignment, and Windows x64 shadow-space validation.
+- Includes a bounded, read-only x86-64 decoder for NOP, RET, INT3, relative CALL/JMP, register PUSH/POP, and REX.W MOV immediate; unsupported and truncated encodings are rejected. Decoded instructions are never executed.\n- Defines synthetic ABI descriptors for x86 cdecl/stdcall, Windows x64, and AAPCS64, including argument-register metadata, return registers, stack alignment, and Windows x64 shadow-space validation.
 - Reports an advisory PE machine-compatibility assessment; this does not guarantee loader support.
 - Rejects malformed PE headers, known machine/optional-header mismatches, and section raw-data ranges outside the file.
 - Reports implemented and unsupported runtime capabilities.
