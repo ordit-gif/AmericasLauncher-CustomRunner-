@@ -191,6 +191,13 @@ pub fn print_capabilities() {
             features.join(", ")
         }
     );
+    println!(
+        "ABI models: Windows x64 ({}-byte stack alignment, {}-byte shadow space), AAPCS64 ({}-byte stack alignment), x86 cdecl/stdcall",
+        crate::abi::WINDOWS_X64.stack_alignment,
+        crate::abi::WINDOWS_X64.shadow_space,
+        crate::abi::AAPCS64.stack_alignment
+    );
+    println!("ABI models are descriptive test contracts, not a guest execution engine.");
     println!("Note: CPU feature detection describes this host only; it is not Xbox CPU emulation.");
     println!(
         "Native Windows executable launch: {}",
