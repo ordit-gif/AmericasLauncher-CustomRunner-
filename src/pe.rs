@@ -13,6 +13,8 @@ pub struct PeSection {
 pub struct PeInfo {
     pub machine: u16,
     pub machine_name: &'static str,
+    pub timestamp: u32,
+    pub characteristics: u16,
     pub section_count: u16,
     pub optional_header_magic: u16,
     pub subsystem: u16,
@@ -91,7 +93,9 @@ pub fn parse(data: &[u8]) -> Result<PeInfo, PeError> {
         .ok_or_else(|| PeError("COFF offset overflow".into()))?;
     let machine = read_u16(data, coff)?;
     let section_count = read_u16(data, coff + 2)?;
+    let timestamp = read_u32(data, coff + 4)?;
     let optional_size = read_u16(data, coff + 16)? as usize;
+    let characteristics = read_u16(data, coff + 18)?;
     let optional = coff
         .checked_add(20)
         .ok_or_else(|| PeError("Optional header offset overflow".into()))?;
@@ -135,6 +139,8 @@ pub fn parse(data: &[u8]) -> Result<PeInfo, PeError> {
     Ok(PeInfo {
         machine,
         machine_name: machine_name(machine),
+        timestamp,
+        characteristics,
         section_count,
         optional_header_magic: magic,
         subsystem,
@@ -176,7 +182,9 @@ mod tests {
         let coff = 0x84;
         bytes[coff..coff + 2].copy_from_slice(&(0x8664u16).to_le_bytes());
         bytes[coff + 2..coff + 4].copy_from_slice(&(1u16).to_le_bytes());
+        bytes[coff + 4..coff + 8].copy_from_slice(&(1_700_000_000u32).to_le_bytes());
         bytes[coff + 16..coff + 18].copy_from_slice(&(0xF0u16).to_le_bytes());
+        bytes[coff + 18..coff + 20].copy_from_slice(&(0x0022u16).to_le_bytes());
         let optional = coff + 20;
         bytes[optional..optional + 2].copy_from_slice(&(0x20bu16).to_le_bytes());
         bytes[optional + 68..optional + 70].copy_from_slice(&(3u16).to_le_bytes());
@@ -191,6 +199,8 @@ mod tests {
     fn parses_x64_pe_and_section_metadata() {
         let info = parse(&fixture()).expect("valid fixture");
         assert_eq!(info.machine_name, "x86_64");
+        assert_eq!(info.timestamp, 1_700_000_000);
+        assert_eq!(info.characteristics, 0x0022);
         assert_eq!(info.section_count, 1);
         assert_eq!(info.optional_header_magic, 0x20b);
         assert_eq!(info.subsystem, 3);
