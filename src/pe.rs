@@ -6,7 +6,10 @@ use std::{fmt, fs, path::Path};
 pub struct PeSection {
     pub name: String,
     pub virtual_size: u32,
+    pub virtual_address: u32,
     pub raw_size: u32,
+    pub raw_offset: u32,
+    pub characteristics: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -155,7 +158,10 @@ pub fn parse(data: &[u8]) -> Result<PeInfo, PeError> {
         sections.push(PeSection {
             name,
             virtual_size: read_u32(data, offset + 8)?,
+            virtual_address: read_u32(data, offset + 12)?,
             raw_size: read_u32(data, offset + 16)?,
+            raw_offset: read_u32(data, offset + 20)?,
+            characteristics: read_u32(data, offset + 36)?,
         });
     }
 
@@ -218,7 +224,10 @@ mod tests {
         let section = optional + 0xF0;
         bytes[section..section + 5].copy_from_slice(b".text");
         bytes[section + 8..section + 12].copy_from_slice(&(0x1000u32).to_le_bytes());
+        bytes[section + 12..section + 16].copy_from_slice(&(0x1000u32).to_le_bytes());
         bytes[section + 16..section + 20].copy_from_slice(&(0x200u32).to_le_bytes());
+        bytes[section + 20..section + 24].copy_from_slice(&(0x200u32).to_le_bytes());
+        bytes[section + 36..section + 40].copy_from_slice(&(0x60000020u32).to_le_bytes());
         bytes
     }
 
@@ -235,7 +244,10 @@ mod tests {
         assert_eq!(info.subsystem, 3);
         assert_eq!(info.sections[0].name, ".text");
         assert_eq!(info.sections[0].virtual_size, 0x1000);
+        assert_eq!(info.sections[0].virtual_address, 0x1000);
         assert_eq!(info.sections[0].raw_size, 0x200);
+        assert_eq!(info.sections[0].raw_offset, 0x200);
+        assert_eq!(info.sections[0].characteristics, 0x60000020);
     }
 
     #[test]
