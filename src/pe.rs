@@ -71,8 +71,7 @@ fn read_u64(data: &[u8], offset: usize) -> Result<u64, PeError> {
         )
         .ok_or_else(|| PeError(format!("Truncated PE file at offset 0x{offset:X}")))?;
     Ok(u64::from_le_bytes([
-        bytes[0], bytes[1], bytes[2], bytes[3],
-        bytes[4], bytes[5], bytes[6], bytes[7],
+        bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
     ]))
 }
 
