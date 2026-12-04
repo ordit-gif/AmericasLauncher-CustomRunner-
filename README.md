@@ -1,47 +1,64 @@
-# Americas Launcher Custom Runner Template
+# Americas Launcher Custom Runner
 
-A minimal Rust project demonstrating the build layout expected by the Americas Launcher custom-runner feature.
+A Rust-based Windows process launcher for applications you are authorized to run. It validates an executable path, starts the child process in its own directory, inherits console output, reports the exit code, and writes a diagnostic log.
 
-> **Important:** This repository is only a build template. It is not an Xbox emulator, GDK compatibility layer, game loader, or functional runner. It does not launch games.
+## Scope
 
-## Build contract
-
-The launcher README describes custom runners as projects that:
-
-- Build with `cargo build --release`
-- Produce `target/release/victory.exe`
-
-This project names its binary `victory`, so Cargo creates that executable automatically.
+This is a **normal Windows executable launcher**, not an Xbox emulator or compatibility layer. It does not implement Xbox/GDK APIs, emulate console hardware, decrypt game files, defeat DRM, or bypass game/platform protections. It can only start programs that Windows can already execute.
 
 ## Requirements
 
-- Windows 10/11 64-bit
-- Rust stable toolchain (rustup + cargo)
+- Windows 10/11 x64
+- Rust stable toolchain (rustup and cargo)
 
-## Build locally
+## Build
 
-```powershell
-cargo build --release
-```
+    cargo test
+    cargo build --release
 
-Expected output:
+Output: \`target/release/victory.exe\`
 
-```text
-target\release\victory.exe
-```
+## Usage
 
-Running this executable only prints a diagnostic message and exits. It deliberately contains no game execution or compatibility code.
+Check that a program exists and resolve its full path:
 
-## Project layout
+    .\target\release\victory.exe check "C:\Path\To\YourApp.exe"
 
-```text
-.
-├── Cargo.toml
-├── README.md
-└── src
-    └── main.rs
-```
+Launch an authorized Windows executable:
 
-## Safety and scope
+    .\target\release\victory.exe run "C:\Path\To\YourApp.exe" --example-argument
 
-Only develop and test compatibility software for games and files you are legally authorized to use. Review third-party source code before building or executing it.
+Direct invocation is also supported:
+
+    .\target\release\victory.exe "C:\Path\To\YourApp.exe" --example-argument
+
+Show help or version:
+
+    .\target\release\victory.exe --help
+    .\target\release\victory.exe --version
+
+## Runtime behavior
+
+- Validates that the target is an existing file and resolves it to an absolute path.
+- Uses the executable's parent directory as the child's working directory.
+- Passes arguments as separate OS arguments (no shell-string concatenation).
+- Inherits stdout/stderr so console output can be shown by the parent launcher.
+- Waits for the child process and reports its exit code.
+- Logs validation, process-start, and exit events.
+
+## Logs
+
+The log is written to:
+
+    %LOCALAPPDATA%\AmericasLauncher\logs\custom-runner.log
+
+If LOCALAPPDATA is unavailable, the system temporary directory is used.
+
+## Exit codes
+
+- 0: successful command / child exit code 0
+- 1: process creation error, abnormal termination, or child exit code 1
+- 2: invalid command or target executable missing
+- Other child exit codes in the Windows byte range are propagated
+
+A successful process start does not guarantee that the target application is compatible with Windows or that required runtimes, drivers, services, or permissions are available. The log helps identify whether validation or process creation failed; application-specific failures must be diagnosed from that application's own logs.
