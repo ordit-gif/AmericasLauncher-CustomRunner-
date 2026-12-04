@@ -2,34 +2,44 @@
 
 ## Current status
 
-**Not supported.** This repository currently provides a Windows process launcher and a runtime capability-reporting interface. It does not run Xbox One or Xbox Series X|S games.
+**Xbox game execution is not implemented.** This repository currently provides a Windows process launcher, a read-only PE/COFF metadata inspector, and runtime capability reporting. It does not run Xbox One or Xbox Series X|S games.
 
 The `victory capabilities` command is the source of truth for the functionality currently represented in code. Unsupported subsystems are reported explicitly rather than being presented as working features.
 
-## Why a launcher is insufficient
+## Implemented foundation
 
-Xbox console titles depend on platform-specific runtime contracts, system services, executable formats, graphics behavior, storage, networking, identity, and title lifecycle behavior. Starting a Windows executable with `CreateProcess`/Rust `Command` does not provide those contracts.
+- Windows process launch and exit-code reporting.
+- Read-only PE/COFF parser for DOS signature, PE signature, machine type, optional-header format, subsystem, and section metadata.
+- Bounds-checked parsing with malformed/truncated input tests.
+- CI checks for formatting, tests, Clippy, and release builds.
 
-Xbox One and Series X|S compatibility would require substantial independent implementations and validation for each subsystem. There is no single command-line flag or GDK package that converts this launcher into a console emulator.
+The PE inspector is generic file-format tooling. An x86-64 machine field or Xbox subsystem value is not sufficient to establish that a file is a valid, complete, or runnable Xbox title. The inspector does not load, decrypt, modify, or execute inspected binaries.
+
+## Why a launcher or PE parser is insufficient
+
+Xbox console titles depend on platform-specific executable/container handling, runtime contracts, system services, graphics behavior, storage, networking, identity, and title lifecycle behavior. Starting a Windows executable with Rust `Command` does not provide those contracts. Reading PE metadata does not implement them either.
+
+Xbox One and Series X|S compatibility would require substantial independent implementations and validation for each subsystem. There is no single command-line flag or generic API wrapper that converts this launcher into a console emulator.
 
 ## Architecture direction
 
-The current `RuntimeBackend` trait in `src/runtime.rs` establishes a narrow boundary between the launcher and runtime capability reporting.
-
-Future work should keep these responsibilities separated:
+Keep responsibilities separated:
 
 1. **Host and process layer** — host OS detection, process lifecycle, diagnostics, crash reporting.
-2. **Executable inspection** — read-only format and metadata inspection for legally obtained test binaries.
-3. **Platform API surface** — documented API compatibility research and isolated, testable interfaces.
-4. **Graphics abstraction** — renderer-independent resource and command interfaces; no claim of Xbox GPU compatibility until validated.
-5. **System services** — explicit service contracts with deterministic test doubles.
-6. **Compatibility test harness** — synthetic tests, API conformance fixtures, regression tracking, and reproducible results.
+2. **Executable inspection** — read-only format and metadata inspection for legally obtained test binaries. Container/package support requires independently documented format research.
+3. **CPU/runtime compatibility** — documented instruction and ABI behavior, implemented and tested independently.
+4. **Platform API surface** — documented API compatibility research and isolated, testable interfaces.
+5. **Graphics abstraction** — renderer-independent resource and command interfaces; no claim of Xbox GPU compatibility until validated.
+6. **System services** — explicit service contracts with deterministic test doubles.
+7. **Compatibility test harness** — synthetic tests, API conformance fixtures, regression tracking, and reproducible results.
 
 A subsystem must not be marked implemented until it has working code and tests that exercise its behavior. Stubs and research notes must remain marked unsupported or experimental.
 
 ## Security and legal boundaries
 
 This project does not implement credential theft, DRM circumvention, signature-check bypasses, console authentication bypass, or unauthorized access to proprietary services. Research and tests should use synthetic fixtures, documented interfaces, and software the developer is authorized to inspect.
+
+Official Xbox GDK integration requires the appropriate Microsoft developer access and licensed tooling. This repository does not claim to include or replace that SDK.
 
 ## Validation policy
 
@@ -41,4 +51,4 @@ Every claimed capability needs:
 - CI evidence from a clean build;
 - reproducible instructions and expected output.
 
-Passing the Windows launcher CI does not establish Xbox compatibility.
+Passing the Windows launcher CI does not establish Xbox compatibility. GTA VI compatibility must remain unclaimed until an authorized, reproducible end-to-end test actually launches and exercises the title.
