@@ -72,11 +72,11 @@ pub fn decode_one(input: &[u8]) -> Result<DecodedInstruction, DecodeError> {
             displacement: i32::from(take::<1>(input, &mut cursor)?[0] as i8),
             width: 8,
         },
-        0x50..=0x57 if rex & 1 == 0 => InstructionKind::PushRegister {
-            register: opcode - 0x50,
+        0x50..=0x57 => InstructionKind::PushRegister {
+            register: opcode - 0x50 + ((rex & 1) << 3),
         },
-        0x58..=0x5f if rex & 1 == 0 => InstructionKind::PopRegister {
-            register: opcode - 0x58,
+        0x58..=0x5f => InstructionKind::PopRegister {
+            register: opcode - 0x58 + ((rex & 1) << 3),
         },
         0xb8..=0xbf if rex & 8 != 0 => InstructionKind::MoveRegisterImmediate {
             register: opcode - 0xb8 + ((rex & 1) << 3),
@@ -144,6 +144,14 @@ mod tests {
         assert_eq!(
             decode_one(&[0x5f]).unwrap().kind,
             InstructionKind::PopRegister { register: 7 }
+        );
+        assert_eq!(
+            decode_one(&[0x41, 0x50]).unwrap().kind,
+            InstructionKind::PushRegister { register: 8 }
+        );
+        assert_eq!(
+            decode_one(&[0x41, 0x5f]).unwrap().kind,
+            InstructionKind::PopRegister { register: 15 }
         );
         assert_eq!(
             decode_one(&[0x49, 0xb8, 1, 0, 0, 0, 0, 0, 0, 0])
