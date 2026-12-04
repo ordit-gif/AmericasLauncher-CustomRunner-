@@ -51,7 +51,11 @@ impl RuntimeBackend for WindowsProcessBackend {
         vec![
             Capability {
                 subsystem: "windows_process_creation",
-                status: if cfg!(windows) { SupportStatus::Implemented } else { SupportStatus::Unsupported },
+                status: if cfg!(windows) {
+                    SupportStatus::Implemented
+                } else {
+                    SupportStatus::Unsupported
+                },
                 details: "Starts executables supported by the host Windows installation.",
             },
             Capability {
@@ -82,7 +86,10 @@ pub fn print_capabilities() {
     let backend = WindowsProcessBackend;
     println!("Runtime backend: {}", backend.name());
     println!("Host OS: {}", std::env::consts::OS);
-    println!("Native Windows executable launch: {}", backend.can_launch_native_windows_executables());
+    println!(
+        "Native Windows executable launch: {}",
+        backend.can_launch_native_windows_executables()
+    );
     println!("Xbox One / Series X|S compatibility: NOT IMPLEMENTED");
     println!();
     for item in backend.capabilities() {
@@ -101,7 +108,10 @@ mod tests {
     fn xbox_execution_is_never_reported_as_implemented() {
         let backend = WindowsProcessBackend;
         let xbox_items = backend.capabilities();
-        for item in xbox_items.iter().filter(|item| item.subsystem.starts_with("xbox_")) {
+        for item in xbox_items
+            .iter()
+            .filter(|item| item.subsystem.starts_with("xbox_"))
+        {
             assert_eq!(item.status, SupportStatus::Unsupported);
         }
     }
