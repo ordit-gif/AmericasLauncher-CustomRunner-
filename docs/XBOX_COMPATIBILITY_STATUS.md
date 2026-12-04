@@ -13,6 +13,7 @@ The `victory capabilities` command is the source of truth for the functionality 
 - Bounds-checked parsing with malformed/truncated input tests, DOS/PE header overlap checks, known machine/optional-header consistency checks, and section raw-data range validation.
 - Host architecture detection and advisory PE machine assessment, with explicit tests for x86, x64, ARM64, and unknown machine types.
 - Host CPU feature detection for x86/x64 features exposed by the Rust runtime feature-detection macros, plus the AArch64 NEON baseline. Reports include pointer width and target endianness.
+- Deterministic synthetic guest memory map with checked address arithmetic, overlap detection, region permissions, bounded reads/writes, and unmapping; this is an owned-buffer model, not console memory management or guest execution.
 - Descriptive ABI metadata for x86 cdecl/stdcall, Windows x64, and AAPCS64, with synthetic argument-register counts and stack-alignment/shadow-space validation.
 - CI checks for formatting, tests, Clippy, and release builds.
 
