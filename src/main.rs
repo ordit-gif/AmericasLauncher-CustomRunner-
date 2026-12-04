@@ -1,44 +1,188 @@
-use std::{env, path::Path, process::{Command, ExitCode}};
+use std::{
+    env,
+    ffi::OsString,
+    fs::{self, OpenOptions},
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Command, ExitCode},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+const APP_NAME: &str = "AmericasLauncher";
 
 fn main() -> ExitCode {
     let mut args = env::args_os().skip(1);
-    let first = match args.next() {
-        Some(value) => value,
-        None => {
-            eprintln!("Usage: victory run <game.exe> [arguments...]");
+    let Some(first) = args.next() else {
+        print_help();
+        return ExitCode::from(2);
+    };
+
+    match first.to_string_lossy().as_ref() {
+        "help" | "--help" | "-h" => {
+            print_help();
+            ExitCode::SUCCESS
+        }
+        "version" | "--version" | "-V" => {
+            println!("victory {}", env!("CARGO_PKG_VERSION"));
+            ExitCode::SUCCESS
+        }
+        "check" => match args.next() {
+            Some(path) => check_executable(Path::new(&path)),
+            None => {
+                eprintln!("Missing executable path.");
+                ExitCode::from(2)
+            }
+        },
+        "run" => match args.next() {
+            Some(path) => run_executable(path, args.collect()),
+            None => {
+                eprintln!("Missing executable path after 'run'.");
+                ExitCode::from(2)
+            }
+        },
+        _ => run_executable(first, args.collect()),
+    }
+}
+
+fn print_help() {
+    println!(
+        "Americas Launcher Custom Runner\n\
+         \n\
+         Usage:\n\
+           victory run <program.exe> [arguments...]\n\
+           victory check <program.exe>\n\
+           victory <program.exe> [arguments...]\n\
+           victory --help\n\
+           victory --version\n\
+         \n\
+         Starts a normal Windows executable. It does not emulate Xbox,\n\
+         implement a compatibility layer, or bypass platform/game protections."
+    );
+}
+
+fn resolve_executable(path: &Path) -> Result<PathBuf, String> {
+    if !path.is_file() {
+        return Err(format!("File does not exist or is not a file: {}", path.display()));
+    }
+    fs::canonicalize(path)
+        .map_err(|error| format!("Could not resolve '{}': {error}", path.display()))
+}
+
+fn check_executable(path: &Path) -> ExitCode {
+    match resolve_executable(path) {
+        Ok(resolved) => {
+            println!("Executable: {}", resolved.display());
+            println!("File check: OK");
+            println!("Working directory: {}", resolved.parent().unwrap_or(Path::new(".")).display());
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn run_executable(executable: OsString, arguments: Vec<OsString>) -> ExitCode {
+    let requested_path = PathBuf::from(&executable);
+    let resolved = match resolve_executable(&requested_path) {
+        Ok(path) => path,
+        Err(error) => {
+            eprintln!("{error}");
+            write_log(&format!("VALIDATION_ERROR: {error}"));
             return ExitCode::from(2);
         }
     };
 
-    let executable = if first == "run" {
-        match args.next() {
-            Some(value) => value,
-            None => {
-                eprintln!("Missing executable path after 'run'.");
-                return ExitCode::from(2);
-            }
-        }
-    } else {
-        first
-    };
+    let working_dir = resolved.parent().unwrap_or(Path::new("."));
+    let display_args = arguments.iter()
+        .map(|arg| format!("{:?}", arg.to_string_lossy()))
+        .collect::<Vec<_>>()
+        .join(" ");
 
-    let path = Path::new(&executable);
-    if !path.is_file() {
-        eprintln!("Executable not found: {}", path.display());
-        return ExitCode::from(2);
-    }
+    write_log(&format!(
+        "START requested='{}' resolved='{}' cwd='{}' args={}",
+        requested_path.display(), resolved.display(), working_dir.display(), display_args
+    ));
 
-    let working_dir = path.parent().unwrap_or_else(|| Path::new("."));
-    let status = match Command::new(path).args(args).current_dir(working_dir).status() {
+    println!("Starting: {}", resolved.display());
+    println!("Working directory: {}", working_dir.display());
+    println!("Log file: {}", log_path().display());
+
+    let status = match Command::new(&resolved)
+        .args(&arguments)
+        .current_dir(working_dir)
+        .status()
+    {
         Ok(status) => status,
         Err(error) => {
-            eprintln!("Windows could not start the executable: {error}");
+            eprintln!("Process creation failed: {error}");
+            write_log(&format!("SPAWN_ERROR executable='{}' error='{error}'", resolved.display()));
             return ExitCode::from(1);
         }
     };
 
     match status.code() {
-        Some(code) if (0..=255).contains(&code) => ExitCode::from(code as u8),
-        _ => ExitCode::from(1),
+        Some(code) => {
+            println!("Process exited with code {code}.");
+            write_log(&format!("EXIT executable='{}' code={code}", resolved.display()));
+            if (0..=255).contains(&code) {
+                ExitCode::from(code as u8)
+            } else {
+                ExitCode::from(1)
+            }
+        }
+        None => {
+            eprintln!("Process ended without a standard exit code.");
+            write_log(&format!("TERMINATED executable='{}' without_standard_exit_code", resolved.display()));
+            ExitCode::from(1)
+        }
+    }
+}
+
+fn log_path() -> PathBuf {
+    let base = env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(env::temp_dir);
+    base.join(APP_NAME).join("logs").join("custom-runner.log")
+}
+
+fn write_log(message: &str) {
+    let path = log_path();
+    if let Some(parent) = path.parent() {
+        if let Err(error) = fs::create_dir_all(parent) {
+            eprintln!("Warning: could not create log directory: {error}");
+            return;
+        }
+    }
+
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or_default();
+
+    match OpenOptions::new().create(true).append(true).open(&path) {
+        Ok(mut file) => {
+            if let Err(error) = writeln!(file, "[unix:{timestamp}] {message}") {
+                eprintln!("Warning: could not write log: {error}");
+            }
+        }
+        Err(error) => eprintln!("Warning: could not open log '{}': {error}", path.display()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_file_is_rejected() {
+        let path = PathBuf::from("__this_file_should_not_exist_custom_runner_test__.exe");
+        assert!(resolve_executable(&path).is_err());
+    }
+
+    #[test]
+    fn existing_file_resolves() {
+        assert!(resolve_executable(Path::new(file!())).is_ok());
     }
 }
