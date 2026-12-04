@@ -1,7 +1,9 @@
 [package]
-name = "americas-launcher-custom-runner-template"
-version = "0.1.0"
+name = "americas-launcher-custom-runner"
+version = "0.2.0"
 edition = "2021"
+description = "A diagnostic Windows process launcher for authorized applications"
+license = "MIT"
 
 [[bin]]
 name = "victory"
