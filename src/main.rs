@@ -94,7 +94,11 @@ fn inspect_executable(path: &Path) -> ExitCode {
             println!("PE format: valid");
             println!("Machine: {} (0x{:04X})", info.machine_name, info.machine);
             println!("Optional header: 0x{:04X}", info.optional_header_magic);
-            println!("Subsystem: {} ({})", info.subsystem, pe::subsystem_name(info.subsystem));
+            println!(
+                "Subsystem: {} ({})",
+                info.subsystem,
+                pe::subsystem_name(info.subsystem)
+            );
             println!("Sections: {}", info.section_count);
             for section in info.sections {
                 println!(
