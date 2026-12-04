@@ -1,3 +1,5 @@
+#![allow(dead_code)] // Public memory API is staged for the interpreter milestone.
+
 //! Safe, deterministic guest-memory model backed by owned Rust buffers.
 //! This is not host virtual memory, process memory access, or Xbox emulation.
 
