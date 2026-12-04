@@ -1,3 +1,5 @@
+mod runtime;
+
 use std::{
     env,
     ffi::OsString,
@@ -26,6 +28,10 @@ fn main() -> ExitCode {
             println!("victory {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
+        "capabilities" => {
+            runtime::print_capabilities();
+            ExitCode::SUCCESS
+        }
         "check" => match args.next() {
             Some(path) => check_executable(Path::new(&path)),
             None => {
@@ -51,12 +57,13 @@ fn print_help() {
          Usage:\n\
            victory run <program.exe> [arguments...]\n\
            victory check <program.exe>\n\
+           victory capabilities\n\
            victory <program.exe> [arguments...]\n\
            victory --help\n\
            victory --version\n\
          \n\
-         Starts a normal Windows executable. It does not emulate Xbox,\n\
-         implement a compatibility layer, or bypass platform/game protections."
+         Starts Windows executables and reports implemented runtime capabilities.\n\
+         Xbox One / Series X|S execution is not implemented."
     );
 }
 
