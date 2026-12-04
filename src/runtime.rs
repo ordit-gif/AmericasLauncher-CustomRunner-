@@ -8,7 +8,6 @@ use std::fmt;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SupportStatus {
     Implemented,
-    Partial,
     Unsupported,
 }
 
@@ -16,7 +15,6 @@ impl fmt::Display for SupportStatus {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Implemented => f.write_str("implemented"),
-            Self::Partial => f.write_str("partial"),
             Self::Unsupported => f.write_str("unsupported"),
         }
     }
