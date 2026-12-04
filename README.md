@@ -6,7 +6,7 @@ A Rust-based Windows process launcher with read-only PE/COFF metadata inspection
 
 ## Current features
 
-- Validates an executable path and resolves it to an absolute path.
+- Validates an executable path, parses its PE headers, and reports host-architecture and subsystem diagnostics.
 - Starts Windows executables with arguments passed as separate OS arguments (no shell concatenation).
 - Uses the target executable's parent directory as its working directory.
 - Inherits stdout/stderr, waits for process completion, and propagates the exit code.
