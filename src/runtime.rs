@@ -210,6 +210,13 @@ pub fn print_capabilities() {
         "Synthetic ABI checks: x86 cdecl register args={x86_register_args}, x86 stdcall stack args={x86_stack_args}, sample x64 stack valid={x64_stack_valid}"
     );
     println!("ABI models are descriptive test contracts, not a guest execution engine.");
+    let mut guest_memory = crate::memory::MemorySpace::new(0x1_0000);
+    let memory_check = guest_memory
+        .map_region(0x1000, vec![0x41, 0x42, 0x43, 0x44], crate::memory::MemoryPermissions::READ_EXECUTE)
+        .and_then(|()| guest_memory.read(0x1000, 4))
+        .map(|bytes| format!("{} bytes readable; execute permission={}", bytes.len(), guest_memory.validate_execute(0x1000).is_ok()));
+    println!("Synthetic guest memory: {}", memory_check.unwrap_or_else(|error| format!("check failed: {error}")));
+    println!("Memory model uses owned buffers only; it does not access host or console memory.");
     println!("Note: CPU feature detection describes this host only; it is not Xbox CPU emulation.");
     println!(
         "Native Windows executable launch: {}",
