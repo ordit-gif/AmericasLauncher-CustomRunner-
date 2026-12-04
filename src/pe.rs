@@ -95,6 +95,9 @@ pub fn parse(data: &[u8]) -> Result<PeInfo, PeError> {
     }
 
     let pe_offset = read_u32(data, 0x3c)? as usize;
+    if pe_offset < 0x40 {
+        return Err(PeError("PE header overlaps the DOS header".into()));
+    }
     let signature = data
         .get(
             pe_offset
@@ -121,7 +124,7 @@ pub fn parse(data: &[u8]) -> Result<PeInfo, PeError> {
     let optional_end = optional
         .checked_add(optional_size)
         .ok_or_else(|| PeError("Optional header size overflow".into()))?;
-    if optional_end > data.len() || optional_size < 70 {
+    if optional_end > data.len() || optional_size < 2 {
         return Err(PeError("Optional header is truncated or too small".into()));
     }
 
@@ -131,6 +134,24 @@ pub fn parse(data: &[u8]) -> Result<PeInfo, PeError> {
             "Unsupported PE optional-header magic 0x{magic:04X}"
         )));
     }
+    let minimum_optional_size = if magic == 0x10b { 96 } else { 112 };
+    if optional_size < minimum_optional_size {
+        return Err(PeError(format!(
+            "Optional header size {optional_size} is smaller than the {minimum_optional_size}-byte minimum for this format"
+        )));
+    }
+
+    let machine_matches_magic = match machine {
+        0x014c | 0x01c0 | 0x01c4 => magic == 0x10b,
+        0x8664 | 0xAA64 | 0xA641 => magic == 0x20b,
+        _ => true,
+    };
+    if !machine_matches_magic {
+        return Err(PeError(format!(
+            "Machine type 0x{machine:04X} does not match optional-header magic 0x{magic:04X}"
+        )));
+    }
+
     let entry_point_rva = read_u32(data, optional + 16)?;
     let image_base = match magic {
         0x10b => read_u32(data, optional + 28)? as u64,
@@ -154,12 +175,28 @@ pub fn parse(data: &[u8]) -> Result<PeInfo, PeError> {
         let name_bytes = &data[offset..offset + 8];
         let name_len = name_bytes.iter().position(|byte| *byte == 0).unwrap_or(8);
         let name = String::from_utf8_lossy(&name_bytes[..name_len]).into_owned();
+        let raw_size = read_u32(data, offset + 16)?;
+        let raw_offset = read_u32(data, offset + 20)?;
+        let raw_end = (raw_offset as usize)
+            .checked_add(raw_size as usize)
+            .ok_or_else(|| PeError("Section raw-data range overflow".into()))?;
+        if raw_size > 0 && (raw_offset as usize) < section_table_end {
+            return Err(PeError(format!(
+                "Section '{name}' raw data overlaps PE headers"
+            )));
+        }
+        if raw_end > data.len() {
+            return Err(PeError(format!(
+                "Section '{name}' raw data extends beyond the file"
+            )));
+        }
+
         sections.push(PeSection {
             name,
             virtual_size: read_u32(data, offset + 8)?,
             virtual_address: read_u32(data, offset + 12)?,
-            raw_size: read_u32(data, offset + 16)?,
-            raw_offset: read_u32(data, offset + 20)?,
+            raw_size,
+            raw_offset,
             characteristics: read_u32(data, offset + 36)?,
         });
     }
@@ -205,7 +242,7 @@ mod tests {
     use super::*;
 
     fn fixture() -> Vec<u8> {
-        let mut bytes = vec![0u8; 0x200];
+        let mut bytes = vec![0u8; 0x400];
         bytes[0..2].copy_from_slice(b"MZ");
         bytes[0x3c..0x40].copy_from_slice(&(0x80u32).to_le_bytes());
         bytes[0x80..0x84].copy_from_slice(b"PE\0\0");
@@ -258,6 +295,37 @@ mod tests {
         bytes[optional + 28..optional + 32].fill(0);
         let info = parse(&bytes).expect("valid PE32 fixture");
         assert_eq!(info.image_base, 0x00400000);
+    }
+
+    #[test]
+    fn rejects_pe_header_inside_dos_header() {
+        let mut bytes = fixture();
+        bytes[0x3c..0x40].copy_from_slice(&(0x20u32).to_le_bytes());
+        assert!(parse(&bytes).is_err());
+    }
+
+    #[test]
+    fn rejects_machine_and_optional_header_mismatch() {
+        let mut bytes = fixture();
+        let coff = 0x84;
+        bytes[coff..coff + 2].copy_from_slice(&(0x014cu16).to_le_bytes());
+        assert!(parse(&bytes).is_err());
+    }
+
+    #[test]
+    fn rejects_section_raw_data_outside_file() {
+        let mut bytes = fixture();
+        let section = 0x188;
+        bytes[section + 20..section + 24].copy_from_slice(&(0x3F00u32).to_le_bytes());
+        assert!(parse(&bytes).is_err());
+    }
+
+    #[test]
+    fn rejects_truncated_optional_header() {
+        let mut bytes = fixture();
+        let coff = 0x84;
+        bytes[coff + 16..coff + 18].copy_from_slice(&(70u16).to_le_bytes());
+        assert!(parse(&bytes).is_err());
     }
 
     #[test]
