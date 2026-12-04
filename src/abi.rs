@@ -106,7 +106,7 @@ impl AbiDescriptor {
         if alignment == 0 || !alignment.is_power_of_two() {
             return Err(AbiError::InvalidAlignment(alignment));
         }
-        if layout.stack_pointer % u64::from(alignment) != 0 {
+        if !layout.stack_pointer.is_multiple_of(u64::from(alignment)) {
             return Err(AbiError::MisalignedStackPointer {
                 value: layout.stack_pointer,
                 alignment,
