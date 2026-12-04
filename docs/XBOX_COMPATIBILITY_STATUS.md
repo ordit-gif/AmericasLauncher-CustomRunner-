@@ -2,7 +2,7 @@
 
 ## Current status
 
-**Xbox game execution is not implemented.** This repository currently provides a Windows process launcher, a read-only PE/COFF metadata inspector, and runtime capability reporting. It does not run Xbox One or Xbox Series X|S games.
+**Xbox game execution is not implemented.** This repository currently provides a Windows process launcher, a read-only PE/COFF metadata inspector, host CPU diagnostics, and runtime capability reporting. It does not run Xbox One or Xbox Series X|S games.
 
 The `victory capabilities` command is the source of truth for the functionality currently represented in code. Unsupported subsystems are reported explicitly rather than being presented as working features.
 
@@ -12,9 +12,10 @@ The `victory capabilities` command is the source of truth for the functionality 
 - Read-only PE/COFF parser for DOS signature, PE signature, machine type, COFF timestamp and characteristics, optional-header format, subsystem, and per-section RVA, raw-file offset, sizes, and characteristics.
 - Bounds-checked parsing with malformed/truncated input tests, DOS/PE header overlap checks, known machine/optional-header consistency checks, and section raw-data range validation.
 - Host architecture detection and advisory PE machine assessment, with explicit tests for x86, x64, ARM64, and unknown machine types.
+- Host CPU feature detection for x86/x64 features exposed by the Rust runtime feature-detection macros, plus the AArch64 NEON baseline. Reports include pointer width and target endianness.
 - CI checks for formatting, tests, Clippy, and release builds.
 
-The PE inspector is generic file-format tooling. An x86-64 machine field or Xbox subsystem value is not sufficient to establish that a file is a valid, complete, or runnable Xbox title. The inspector does not load, decrypt, modify, or execute inspected binaries.
+CPU feature detection is diagnostic only. It describes the host CPU and OS-enabled feature state; it is not an instruction translator, an Xbox CPU model, or proof that any console title can execute.
 
 ## Why a launcher or PE parser is insufficient
 
@@ -28,7 +29,7 @@ Keep responsibilities separated:
 
 1. **Host and process layer** — host OS detection, process lifecycle, diagnostics, crash reporting.
 2. **Executable inspection** — read-only format and metadata inspection for legally obtained test binaries. Container/package support requires independently documented format research.
-3. **CPU/runtime compatibility** — documented instruction and ABI behavior, implemented and tested independently.
+3. **CPU/runtime compatibility** — documented instruction and ABI behavior, implemented and tested independently. Host feature detection is groundwork for selecting safe host code paths, not emulation.
 4. **Platform API surface** — documented API compatibility research and isolated, testable interfaces.
 5. **Graphics abstraction** — renderer-independent resource and command interfaces; no claim of Xbox GPU compatibility until validated.
 6. **System services** — explicit service contracts with deterministic test doubles.
