@@ -10,7 +10,8 @@ The `victory capabilities` command is the source of truth for the functionality 
 
 - Windows process launch and exit-code reporting.
 - Read-only PE/COFF parser for DOS signature, PE signature, machine type, COFF timestamp and characteristics, optional-header format, subsystem, and per-section RVA, raw-file offset, sizes, and characteristics.
-- Bounds-checked parsing with malformed/truncated input tests.
+- Bounds-checked parsing with malformed/truncated input tests, DOS/PE header overlap checks, known machine/optional-header consistency checks, and section raw-data range validation.
+- Host architecture detection and advisory PE machine assessment, with explicit tests for x86, x64, ARM64, and unknown machine types.
 - CI checks for formatting, tests, Clippy, and release builds.
 
 The PE inspector is generic file-format tooling. An x86-64 machine field or Xbox subsystem value is not sufficient to establish that a file is a valid, complete, or runnable Xbox title. The inspector does not load, decrypt, modify, or execute inspected binaries.
