@@ -230,7 +230,7 @@ pub fn print_capabilities() {
         memory_check.unwrap_or_else(|error| format!("check failed: {error}"))
     );
     println!("Memory model uses owned buffers only; it does not access host or console memory.");
-    println!("Static x86-64 decoder smoke test: {}", if crate::decoder::decode_one(&[0x90]).is_ok() { "NOP decoded" } else { "failed" });
+    println!(\n        "Static x86-64 decoder smoke test: {}",\n        if crate::decoder::decode_one(&[0x90]).is_ok() {\n            "NOP decoded"\n        } else {\n            "failed"\n        }\n    );
     println!("Decoder handles a limited opcode subset only; it does not execute instructions.");
     println!("Note: CPU feature detection describes this host only; it is not Xbox CPU emulation.");
     println!(
