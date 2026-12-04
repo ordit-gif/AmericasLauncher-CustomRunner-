@@ -179,9 +179,11 @@ mod tests {
             decode_one(&[0x48, 0x49, 0x90]),
             Err(DecodeError::InvalidPrefixSequence)
         );
+        // Repeated REX prefixes are rejected as an invalid prefix sequence
+        // before the architectural 15-byte instruction limit is reached.
         assert_eq!(
             decode_one(&[0x40; 15]),
-            Err(DecodeError::InstructionTooLong)
+            Err(DecodeError::InvalidPrefixSequence)
         );
     }
 
