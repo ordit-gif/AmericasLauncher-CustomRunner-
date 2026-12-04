@@ -171,6 +171,13 @@ pub fn print_capabilities() {
     println!("Runtime backend: {}", backend.name());
     println!("Host OS: {}", std::env::consts::OS);
     println!("Host architecture: {}", HostArchitecture::current().name());
+    println!("Pointer width: {}-bit", usize::BITS);
+    println!("Target endian: {}", if cfg!(target_endian = "little") { "little" } else { "big" });
+
+    let cpu = crate::cpu::detect();
+    let features = cpu.detected_names();
+    println!("Host CPU features: {}", if features.is_empty() { "none detected".to_owned() } else { features.join(", ") });
+    println!("Note: CPU feature detection describes this host only; it is not Xbox CPU emulation.");
     println!(
         "Native Windows executable launch: {}",
         backend.can_launch_native_windows_executables()
