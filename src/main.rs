@@ -93,6 +93,8 @@ fn inspect_executable(path: &Path) -> ExitCode {
         Ok(info) => {
             println!("PE format: valid");
             println!("Machine: {} (0x{:04X})", info.machine_name, info.machine);
+            println!("COFF timestamp: {}", info.timestamp);
+            println!("COFF characteristics: 0x{:04X}", info.characteristics);
             println!("Optional header: 0x{:04X}", info.optional_header_magic);
             println!(
                 "Subsystem: {} ({})",
