@@ -1,0 +1,21 @@
+name: Build check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build release executable
+        run: cargo build --release
+      - name: Verify expected executable
+        shell: pwsh
+        run: |
+          if (!(Test-Path "target/release/victory.exe")) {
+            throw "Expected target/release/victory.exe was not produced."
+          }
