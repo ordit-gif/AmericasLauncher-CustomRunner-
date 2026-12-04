@@ -11,7 +11,7 @@ A Rust-based Windows process launcher with read-only PE/COFF metadata inspection
 - Uses the target executable's parent directory as its working directory.
 - Inherits stdout/stderr, waits for process completion, and propagates the exit code.
 - Writes diagnostic events without recording command-line arguments.
-- Inspects PE/COFF headers without loading or executing the inspected file: machine type, optional-header format, subsystem, and section metadata.
+- Inspects PE/COFF headers without loading or executing the inspected file: machine type, COFF timestamp and characteristics, optional-header format, subsystem, and section metadata.
 - Reports implemented and unsupported runtime capabilities.
 - Includes unit tests and Windows CI checks for formatting, tests, Clippy, and release builds.
 
