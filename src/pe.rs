@@ -31,13 +31,25 @@ impl fmt::Display for PeError {
 impl std::error::Error for PeError {}
 
 fn read_u16(data: &[u8], offset: usize) -> Result<u16, PeError> {
-    let bytes = data.get(offset..offset.checked_add(2).ok_or_else(|| PeError("Offset overflow".into()))?)
+    let bytes = data
+        .get(
+            offset
+                ..offset
+                    .checked_add(2)
+                    .ok_or_else(|| PeError("Offset overflow".into()))?,
+        )
         .ok_or_else(|| PeError(format!("Truncated PE file at offset 0x{offset:X}")))?;
     Ok(u16::from_le_bytes([bytes[0], bytes[1]]))
 }
 
 fn read_u32(data: &[u8], offset: usize) -> Result<u32, PeError> {
-    let bytes = data.get(offset..offset.checked_add(4).ok_or_else(|| PeError("Offset overflow".into()))?)
+    let bytes = data
+        .get(
+            offset
+                ..offset
+                    .checked_add(4)
+                    .ok_or_else(|| PeError("Offset overflow".into()))?,
+        )
         .ok_or_else(|| PeError(format!("Truncated PE file at offset 0x{offset:X}")))?;
     Ok(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
 }
@@ -56,35 +68,52 @@ fn machine_name(machine: u16) -> &'static str {
 /// Parse PE headers and section metadata without mapping or executing the file.
 pub fn parse(data: &[u8]) -> Result<PeInfo, PeError> {
     if data.get(0..2) != Some(b"MZ") {
-        return Err(PeError("Missing DOS MZ signature; not a PE executable".into()));
+        return Err(PeError(
+            "Missing DOS MZ signature; not a PE executable".into(),
+        ));
     }
 
     let pe_offset = read_u32(data, 0x3c)? as usize;
-    let signature = data.get(pe_offset..pe_offset.checked_add(4)
-        .ok_or_else(|| PeError("PE header offset overflow".into()))?)
+    let signature = data
+        .get(
+            pe_offset
+                ..pe_offset
+                    .checked_add(4)
+                    .ok_or_else(|| PeError("PE header offset overflow".into()))?,
+        )
         .ok_or_else(|| PeError("PE header is outside the file".into()))?;
     if signature != b"PE\0\0" {
         return Err(PeError("Invalid PE signature".into()));
     }
 
-    let coff = pe_offset.checked_add(4).ok_or_else(|| PeError("COFF offset overflow".into()))?;
+    let coff = pe_offset
+        .checked_add(4)
+        .ok_or_else(|| PeError("COFF offset overflow".into()))?;
     let machine = read_u16(data, coff)?;
     let section_count = read_u16(data, coff + 2)?;
     let optional_size = read_u16(data, coff + 16)? as usize;
-    let optional = coff.checked_add(20).ok_or_else(|| PeError("Optional header offset overflow".into()))?;
-    let optional_end = optional.checked_add(optional_size).ok_or_else(|| PeError("Optional header size overflow".into()))?;
+    let optional = coff
+        .checked_add(20)
+        .ok_or_else(|| PeError("Optional header offset overflow".into()))?;
+    let optional_end = optional
+        .checked_add(optional_size)
+        .ok_or_else(|| PeError("Optional header size overflow".into()))?;
     if optional_end > data.len() || optional_size < 70 {
         return Err(PeError("Optional header is truncated or too small".into()));
     }
 
     let magic = read_u16(data, optional)?;
     if magic != 0x10b && magic != 0x20b {
-        return Err(PeError(format!("Unsupported PE optional-header magic 0x{magic:04X}")));
+        return Err(PeError(format!(
+            "Unsupported PE optional-header magic 0x{magic:04X}"
+        )));
     }
     let subsystem = read_u16(data, optional + 68)?;
-    let section_table_size = (section_count as usize).checked_mul(40)
+    let section_table_size = (section_count as usize)
+        .checked_mul(40)
         .ok_or_else(|| PeError("Section table size overflow".into()))?;
-    let section_table_end = optional_end.checked_add(section_table_size)
+    let section_table_end = optional_end
+        .checked_add(section_table_size)
         .ok_or_else(|| PeError("Section table offset overflow".into()))?;
     if section_table_end > data.len() {
         return Err(PeError("Section table is truncated".into()));
@@ -114,7 +143,8 @@ pub fn parse(data: &[u8]) -> Result<PeInfo, PeError> {
 }
 
 pub fn inspect_file(path: &Path) -> Result<PeInfo, PeError> {
-    let bytes = fs::read(path).map_err(|error| PeError(format!("Could not read '{}': {error}", path.display())))?;
+    let bytes = fs::read(path)
+        .map_err(|error| PeError(format!("Could not read '{}': {error}", path.display())))?;
     parse(&bytes)
 }
 
