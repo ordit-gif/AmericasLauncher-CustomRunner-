@@ -1,3 +1,5 @@
+#![allow(dead_code)] // Public API is an isolated prototype, not wired into the launcher.
+
 //! Experimental interpreter for the tiny instruction subset understood by decoder.
 //! This is a deterministic test harness, not an Xbox CPU or production x86-64 runtime.
 
