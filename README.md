@@ -1,12 +1,18 @@
 # Americas Launcher Custom Runner
 
-A Rust-based Windows process launcher for applications you are authorized to run. It validates an executable path, starts the child process in its own directory, inherits console output, reports the exit code, and writes a diagnostic log.
+A Rust-based Windows process launcher with explicit runtime capability diagnostics.
 
-## Scope and limitations
+> **Xbox One / Series X|S status: not implemented.** This project is not an Xbox emulator or compatibility layer.
 
-This project is a **normal Windows executable launcher**, not an Xbox emulator or compatibility layer. It does not implement Xbox/GDK APIs, emulate console hardware, decrypt game files, defeat DRM, or bypass game/platform protections. It can only start programs that Windows can already execute.
+## Current features
 
-A successful process start does not guarantee that the target application is compatible with Windows or that its required runtimes, drivers, services, permissions, or platform APIs are available.
+- Validates an executable path and resolves it to an absolute path.
+- Starts Windows executables with arguments passed as separate OS arguments (no shell concatenation).
+- Uses the target executable's parent directory as its working directory.
+- Inherits stdout/stderr, waits for process completion, and propagates the exit code.
+- Writes diagnostic events without recording command-line arguments.
+- Reports implemented and unsupported runtime capabilities.
+- Includes unit tests and Windows CI checks for formatting, tests, Clippy, and release builds.
 
 ## Requirements
 
@@ -15,56 +21,65 @@ A successful process start does not guarantee that the target application is com
 
 ## Build
 
-    cargo test --all-targets
-    cargo build --release
+```powershell
+cargo fmt --all -- --check
+cargo test --all-targets
+cargo clippy --all-targets -- -D warnings
+cargo build --release
+```
 
-Output: target/release/victory.exe
+Output: `target/release/victory.exe`
 
 ## Usage
 
-Check that a program exists and resolve its full path:
+Check an executable:
 
-    .\target\release\victory.exe check "C:\Path\To\YourApp.exe"
+```powershell
+.\target\release\victory.exe check "C:\Path\To\YourApp.exe"
+```
 
 Launch an authorized Windows executable:
 
-    .\target\release\victory.exe run "C:\Path\To\YourApp.exe" --example-argument
+```powershell
+.\target\release\victory.exe run "C:\Path\To\YourApp.exe" --example-argument
+```
 
-Direct invocation is also supported:
+Print the runtime capability report:
 
-    .\target\release\victory.exe "C:\Path\To\YourApp.exe" --example-argument
+```powershell
+.\target\release\victory.exe capabilities
+```
 
-Show help or version:
+Show help/version:
 
-    .\target\release\victory.exe --help
-    .\target\release\victory.exe --version
+```powershell
+.\target\release\victory.exe --help
+.\target\release\victory.exe --version
+```
 
-## Runtime behavior
+## Xbox compatibility
 
-- Validates that the target is an existing file and resolves it to an absolute path.
-- Uses the executable's parent directory as the child's working directory.
-- Passes arguments as separate OS arguments; it does not concatenate them into a shell command.
-- Inherits stdout/stderr from the parent launcher.
-- Waits for the child process and reports its exit code.
-- Logs validation, process-start, and exit events.
+Xbox One and Xbox Series X|S game execution is **not supported**. The current backend only launches programs that the host Windows installation can execute. It does not implement Xbox GDK APIs, Xbox system services, console graphics translation, console executable loading, or console title lifecycle behavior.
+
+See [docs/XBOX_COMPATIBILITY_STATUS.md](docs/XBOX_COMPATIBILITY_STATUS.md) for the architecture boundary, limitations, security scope, and validation requirements.
 
 ## Logs
 
-The log is written to:
+Logs are written to:
 
-    %LOCALAPPDATA%\AmericasLauncher\logs\custom-runner.log
+```
+%LOCALAPPDATA%\AmericasLauncher\logs\custom-runner.log
+```
 
-If LOCALAPPDATA is unavailable, the system temporary directory is used.
+If `LOCALAPPDATA` is unavailable, the system temporary directory is used.
 
 ## Exit codes
 
-- 0: command succeeded / child returned exit code 0
-- 1: process creation error, abnormal termination, or child exit code 1
-- 2: invalid command or target executable missing
+- `0`: command succeeded / child returned exit code 0
+- `1`: process creation error, abnormal termination, or child exit code 1
+- `2`: invalid command or target executable missing
 - Other child exit codes in the Windows byte range are propagated
 
-## CI
+## Security
 
-GitHub Actions checks formatting, runs tests, runs Clippy with warnings treated as errors, builds the release executable on Windows, and verifies that target/release/victory.exe exists.
-
-Review third-party programs and their dependencies before running them.
+Only run software you are authorized to execute. Command-line arguments are intentionally excluded from logs because they may contain private tokens or other sensitive values.
