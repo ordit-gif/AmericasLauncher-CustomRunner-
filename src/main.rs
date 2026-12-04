@@ -169,9 +169,7 @@ fn log_path() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(env::temp_dir);
 
-    base.join(APP_NAME)
-        .join("logs")
-        .join("custom-runner.log")
+    base.join(APP_NAME).join("logs").join("custom-runner.log")
 }
 
 fn write_log(message: &str) {
@@ -195,10 +193,7 @@ fn write_log(message: &str) {
                 eprintln!("Warning: could not write log: {error}");
             }
         }
-        Err(error) => eprintln!(
-            "Warning: could not open log '{}': {error}",
-            path.display()
-        ),
+        Err(error) => eprintln!("Warning: could not open log '{}': {error}", path.display()),
     }
 }
 
