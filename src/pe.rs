@@ -291,8 +291,8 @@ mod tests {
         let mut bytes = fixture();
         let optional = 0x98;
         bytes[optional..optional + 2].copy_from_slice(&(0x10bu16).to_le_bytes());
-        bytes[optional + 24..optional + 28].copy_from_slice(&(0x00400000u32).to_le_bytes());
-        bytes[optional + 28..optional + 32].fill(0);
+        bytes[optional + 24..optional + 28].fill(0);
+        bytes[optional + 28..optional + 32].copy_from_slice(&(0x00400000u32).to_le_bytes());
         let info = parse(&bytes).expect("valid PE32 fixture");
         assert_eq!(info.image_base, 0x00400000);
     }
