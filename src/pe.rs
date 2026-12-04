@@ -170,6 +170,7 @@ pub fn parse(data: &[u8]) -> Result<PeInfo, PeError> {
     }
 
     let mut sections = Vec::with_capacity(section_count as usize);
+    let mut raw_ranges: Vec<(usize, usize, String)> = Vec::new();
     for index in 0..section_count as usize {
         let offset = optional_end + index * 40;
         let name_bytes = &data[offset..offset + 8];
@@ -189,6 +190,17 @@ pub fn parse(data: &[u8]) -> Result<PeInfo, PeError> {
             return Err(PeError(format!(
                 "Section '{name}' raw data extends beyond the file"
             )));
+        }
+        if raw_size > 0 {
+            if let Some((_, _, previous_name)) = raw_ranges
+                .iter()
+                .find(|(start, end, _)| (raw_offset as usize) < *end && *start < raw_end)
+            {
+                return Err(PeError(format!(
+                    "Section '{name}' raw data overlaps section '{previous_name}'"
+                )));
+            }
+            raw_ranges.push((raw_offset as usize, raw_end, name.clone()));
         }
 
         sections.push(PeSection {
@@ -309,6 +321,20 @@ mod tests {
         let mut bytes = fixture();
         let coff = 0x84;
         bytes[coff..coff + 2].copy_from_slice(&(0x014cu16).to_le_bytes());
+        assert!(parse(&bytes).is_err());
+    }
+
+    #[test]
+    fn rejects_overlapping_section_raw_data() {
+        let mut bytes = fixture();
+        bytes.extend_from_slice(&[0u8; 40]);
+        let second = 0x1B0;
+        bytes[second..second + 5].copy_from_slice(b".data");
+        bytes[second + 8..second + 12].copy_from_slice(&(0x1000u32).to_le_bytes());
+        bytes[second + 12..second + 16].copy_from_slice(&(0x2000u32).to_le_bytes());
+        bytes[second + 16..second + 20].copy_from_slice(&(0x100u32).to_le_bytes());
+        bytes[second + 20..second + 24].copy_from_slice(&(0x280u32).to_le_bytes());
+        bytes[0x86..0x88].copy_from_slice(&(2u16).to_le_bytes());
         assert!(parse(&bytes).is_err());
     }
 
