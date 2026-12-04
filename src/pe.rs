@@ -302,6 +302,8 @@ mod tests {
     fn parses_pe32_image_base() {
         let mut bytes = fixture();
         let optional = 0x98;
+        // PE32 fixture must use an x86 COFF machine type.
+        bytes[0x84..0x86].copy_from_slice(&(0x014cu16).to_le_bytes());
         bytes[optional..optional + 2].copy_from_slice(&(0x10bu16).to_le_bytes());
         bytes[optional + 24..optional + 28].fill(0);
         bytes[optional + 28..optional + 32].copy_from_slice(&(0x00400000u32).to_le_bytes());
