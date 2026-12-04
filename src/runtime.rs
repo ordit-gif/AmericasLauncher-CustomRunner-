@@ -228,6 +228,22 @@ mod tests {
     }
 
     #[test]
+    fn x86_and_other_host_architectures_are_assessed() {
+        assert_eq!(
+            assess_machine(0x014c, HostArchitecture::X86),
+            ArchitectureAssessment::Native
+        );
+        assert_eq!(
+            assess_machine(0x8664, HostArchitecture::X86),
+            ArchitectureAssessment::Unsupported
+        );
+        assert_eq!(
+            assess_machine(0x8664, HostArchitecture::Other),
+            ArchitectureAssessment::Unsupported
+        );
+    }
+
+    #[test]
     fn unknown_machine_is_not_misclassified() {
         assert_eq!(
             assess_machine(0xFFFF, HostArchitecture::X86_64),
