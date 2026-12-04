@@ -84,7 +84,10 @@ impl std::fmt::Display for AbiError {
         match self {
             Self::InvalidAlignment(value) => write!(f, "invalid stack alignment: {value}"),
             Self::MisalignedStackPointer { value, alignment } => {
-                write!(f, "stack pointer 0x{value:X} is not aligned to {alignment} bytes")
+                write!(
+                    f,
+                    "stack pointer 0x{value:X} is not aligned to {alignment} bytes"
+                )
             }
             Self::InsufficientShadowSpace { required, provided } => write!(
                 f,
