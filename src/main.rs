@@ -130,21 +130,42 @@ fn inspect_executable(path: &Path) -> ExitCode {
 }
 
 fn check_executable(path: &Path) -> ExitCode {
-    match resolve_executable(path) {
-        Ok(resolved) => {
-            println!("Executable: {}", resolved.display());
-            println!("File check: OK");
-            println!(
-                "Working directory: {}",
-                resolved.parent().unwrap_or(Path::new(".")).display()
-            );
-            ExitCode::SUCCESS
-        }
+    let resolved = match resolve_executable(path) {
+        Ok(path) => path,
         Err(error) => {
             eprintln!("{error}");
-            ExitCode::from(2)
+            return ExitCode::from(2);
         }
+    };
+
+    let info = match pe::inspect_file(&resolved) {
+        Ok(info) => info,
+        Err(error) => {
+            eprintln!("Executable validation failed: {error}");
+            return ExitCode::from(2);
+        }
+    };
+
+    let host = runtime::HostArchitecture::current();
+    let assessment = runtime::assess_machine(info.machine, host);
+    println!("Executable: {}", resolved.display());
+    println!("PE validation: OK");
+    println!("Machine: {} (0x{:04X})", info.machine_name, info.machine);
+    println!("Host architecture: {}", host.name());
+    println!("Architecture assessment: {}", assessment.description());
+    println!(
+        "Subsystem: {} ({})",
+        info.subsystem,
+        pe::subsystem_name(info.subsystem)
+    );
+    if info.subsystem == 14 {
+        println!("Warning: Xbox subsystem detected; this runner cannot execute Xbox titles.");
     }
+    println!(
+        "Working directory: {}",
+        resolved.parent().unwrap_or(Path::new(".")).display()
+    );
+    ExitCode::SUCCESS
 }
 
 fn run_executable(executable: OsString, arguments: Vec<OsString>) -> ExitCode {
