@@ -191,11 +191,23 @@ pub fn print_capabilities() {
             features.join(", ")
         }
     );
+    let x86_register_args = crate::abi::X86_CDECL.register_argument_count(4);
+    let x86_stack_args = crate::abi::X86_STDCALL.stack_argument_count(4);
+    let x64_stack_valid = crate::abi::WINDOWS_X64
+        .validate_stack(crate::abi::StackLayout {
+            stack_pointer: 0x1000,
+            required_alignment: crate::abi::WINDOWS_X64.stack_alignment,
+            reserved_shadow_space: crate::abi::WINDOWS_X64.shadow_space,
+        })
+        .is_ok();
     println!(
         "ABI models: Windows x64 ({}-byte stack alignment, {}-byte shadow space), AAPCS64 ({}-byte stack alignment), x86 cdecl/stdcall",
         crate::abi::WINDOWS_X64.stack_alignment,
         crate::abi::WINDOWS_X64.shadow_space,
         crate::abi::AAPCS64.stack_alignment
+    );
+    println!(
+        "Synthetic ABI checks: x86 cdecl register args={x86_register_args}, x86 stdcall stack args={x86_stack_args}, sample x64 stack valid={x64_stack_valid}"
     );
     println!("ABI models are descriptive test contracts, not a guest execution engine.");
     println!("Note: CPU feature detection describes this host only; it is not Xbox CPU emulation.");
