@@ -45,30 +45,37 @@ impl CpuFeatures {
 
 /// Detects features supported by the current host CPU and OS state.
 pub fn detect() -> CpuFeatures {
-    let mut features = CpuFeatures::default();
-
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     {
-        features.sse2 = std::is_x86_feature_detected!("sse2");
-        features.sse3 = std::is_x86_feature_detected!("sse3");
-        features.ssse3 = std::is_x86_feature_detected!("ssse3");
-        features.sse41 = std::is_x86_feature_detected!("sse4.1");
-        features.sse42 = std::is_x86_feature_detected!("sse4.2");
-        features.avx = std::is_x86_feature_detected!("avx");
-        features.avx2 = std::is_x86_feature_detected!("avx2");
-        features.aes = std::is_x86_feature_detected!("aes");
-        features.fma = std::is_x86_feature_detected!("fma");
-        features.bmi1 = std::is_x86_feature_detected!("bmi1");
-        features.bmi2 = std::is_x86_feature_detected!("bmi2");
+        CpuFeatures {
+            sse2: std::is_x86_feature_detected!("sse2"),
+            sse3: std::is_x86_feature_detected!("sse3"),
+            ssse3: std::is_x86_feature_detected!("ssse3"),
+            sse41: std::is_x86_feature_detected!("sse4.1"),
+            sse42: std::is_x86_feature_detected!("sse4.2"),
+            avx: std::is_x86_feature_detected!("avx"),
+            avx2: std::is_x86_feature_detected!("avx2"),
+            aes: std::is_x86_feature_detected!("aes"),
+            fma: std::is_x86_feature_detected!("fma"),
+            bmi1: std::is_x86_feature_detected!("bmi1"),
+            bmi2: std::is_x86_feature_detected!("bmi2"),
+            ..CpuFeatures::default()
+        }
     }
 
     // Advanced SIMD is mandatory in the AArch64 architecture baseline.
     #[cfg(target_arch = "aarch64")]
     {
-        features.neon = true;
+        CpuFeatures {
+            neon: true,
+            ..CpuFeatures::default()
+        }
     }
 
-    features
+    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64", target_arch = "aarch64")))]
+    {
+        CpuFeatures::default()
+    }
 }
 
 #[cfg(test)]
