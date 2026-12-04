@@ -1,3 +1,4 @@
+mod pe;
 mod runtime;
 
 use std::{
@@ -32,6 +33,13 @@ fn main() -> ExitCode {
             runtime::print_capabilities();
             ExitCode::SUCCESS
         }
+        "inspect" => match args.next() {
+            Some(path) => inspect_executable(Path::new(&path)),
+            None => {
+                eprintln!("Missing executable path after 'inspect'.");
+                ExitCode::from(2)
+            }
+        },
         "check" => match args.next() {
             Some(path) => check_executable(Path::new(&path)),
             None => {
@@ -57,13 +65,14 @@ fn print_help() {
          Usage:\n\
            victory run <program.exe> [arguments...]\n\
            victory check <program.exe>\n\
+           victory inspect <program.exe>\n\
            victory capabilities\n\
            victory <program.exe> [arguments...]\n\
            victory --help\n\
            victory --version\n\
          \n\
-         Starts Windows executables and reports implemented runtime capabilities.\n\
-         Xbox One / Series X|S execution is not implemented."
+         Starts Windows executables, inspects PE metadata, and reports runtime capabilities.\n\
+         Xbox One / Series X|S game execution is not implemented."
     );
 }
 
@@ -77,6 +86,30 @@ fn resolve_executable(path: &Path) -> Result<PathBuf, String> {
 
     fs::canonicalize(path)
         .map_err(|error| format!("Could not resolve '{}': {error}", path.display()))
+}
+
+fn inspect_executable(path: &Path) -> ExitCode {
+    match pe::inspect_file(path) {
+        Ok(info) => {
+            println!("PE format: valid");
+            println!("Machine: {} (0x{:04X})", info.machine_name, info.machine);
+            println!("Optional header: 0x{:04X}", info.optional_header_magic);
+            println!("Subsystem: {} ({})", info.subsystem, pe::subsystem_name(info.subsystem));
+            println!("Sections: {}", info.section_count);
+            for section in info.sections {
+                println!(
+                    "  {} virtual_size=0x{:X} raw_size=0x{:X}",
+                    section.name, section.virtual_size, section.raw_size
+                );
+            }
+            println!("Inspection is read-only; this does not establish Xbox game compatibility.");
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("PE inspection failed: {error}");
+            ExitCode::from(2)
+        }
+    }
 }
 
 fn check_executable(path: &Path) -> ExitCode {
