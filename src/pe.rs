@@ -15,6 +15,8 @@ pub struct PeInfo {
     pub machine_name: &'static str,
     pub timestamp: u32,
     pub characteristics: u16,
+    pub entry_point_rva: u32,
+    pub image_base: u64,
     pub section_count: u16,
     pub optional_header_magic: u16,
     pub subsystem: u16,
@@ -54,6 +56,21 @@ fn read_u32(data: &[u8], offset: usize) -> Result<u32, PeError> {
         )
         .ok_or_else(|| PeError(format!("Truncated PE file at offset 0x{offset:X}")))?;
     Ok(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+}
+
+fn read_u64(data: &[u8], offset: usize) -> Result<u64, PeError> {
+    let bytes = data
+        .get(
+            offset
+                ..offset
+                    .checked_add(8)
+                    .ok_or_else(|| PeError("Offset overflow".into()))?,
+        )
+        .ok_or_else(|| PeError(format!("Truncated PE file at offset 0x{offset:X}")))?;
+    Ok(u64::from_le_bytes([
+        bytes[0], bytes[1], bytes[2], bytes[3],
+        bytes[4], bytes[5], bytes[6], bytes[7],
+    ]))
 }
 
 fn machine_name(machine: u16) -> &'static str {
@@ -112,6 +129,12 @@ pub fn parse(data: &[u8]) -> Result<PeInfo, PeError> {
             "Unsupported PE optional-header magic 0x{magic:04X}"
         )));
     }
+    let entry_point_rva = read_u32(data, optional + 16)?;
+    let image_base = match magic {
+        0x10b => read_u32(data, optional + 28)? as u64,
+        0x20b => read_u64(data, optional + 24)?,
+        _ => unreachable!("optional-header magic validated above"),
+    };
     let subsystem = read_u16(data, optional + 68)?;
     let section_table_size = (section_count as usize)
         .checked_mul(40)
@@ -141,6 +164,8 @@ pub fn parse(data: &[u8]) -> Result<PeInfo, PeError> {
         machine_name: machine_name(machine),
         timestamp,
         characteristics,
+        entry_point_rva,
+        image_base,
         section_count,
         optional_header_magic: magic,
         subsystem,
@@ -187,6 +212,8 @@ mod tests {
         bytes[coff + 18..coff + 20].copy_from_slice(&(0x0022u16).to_le_bytes());
         let optional = coff + 20;
         bytes[optional..optional + 2].copy_from_slice(&(0x20bu16).to_le_bytes());
+        bytes[optional + 16..optional + 20].copy_from_slice(&(0x1000u32).to_le_bytes());
+        bytes[optional + 24..optional + 32].copy_from_slice(&(0x0000000140000000u64).to_le_bytes());
         bytes[optional + 68..optional + 70].copy_from_slice(&(3u16).to_le_bytes());
         let section = optional + 0xF0;
         bytes[section..section + 5].copy_from_slice(b".text");
@@ -201,12 +228,24 @@ mod tests {
         assert_eq!(info.machine_name, "x86_64");
         assert_eq!(info.timestamp, 1_700_000_000);
         assert_eq!(info.characteristics, 0x0022);
+        assert_eq!(info.entry_point_rva, 0x1000);
+        assert_eq!(info.image_base, 0x0000000140000000);
         assert_eq!(info.section_count, 1);
         assert_eq!(info.optional_header_magic, 0x20b);
         assert_eq!(info.subsystem, 3);
         assert_eq!(info.sections[0].name, ".text");
         assert_eq!(info.sections[0].virtual_size, 0x1000);
         assert_eq!(info.sections[0].raw_size, 0x200);
+    }
+
+    #[test]
+    fn parses_pe32_image_base() {
+        let mut bytes = fixture();
+        let optional = 0x98;
+        bytes[optional..optional + 2].copy_from_slice(&(0x10bu16).to_le_bytes());
+        bytes[optional + 24..optional + 28].copy_from_slice(&(0x00400000u32).to_le_bytes());
+        let info = parse(&bytes).expect("valid PE32 fixture");
+        assert_eq!(info.image_base, 0x00400000);
     }
 
     #[test]
